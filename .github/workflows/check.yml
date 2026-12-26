@@ -19,3 +19,12 @@ jobs:
       - run: python -m unittest -v
       - run: python gitspool.py . --mask -o example-masked.html
       - run: python gitspool.py --demo -o public-example.html
+      - uses: ./
+        id: replay
+      - shell: python
+        env:
+          REPLAY_PATH: ${{ steps.replay.outputs.path }}
+        run: |
+          import os
+          from pathlib import Path
+          assert Path(os.environ["REPLAY_PATH"]).read_bytes() == Path("example-masked.html").read_bytes()

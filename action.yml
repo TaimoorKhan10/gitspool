@@ -1,0 +1,32 @@
+name: GitSpool history replay
+description: Build a standalone, masked HTML replay from the checked-out Git history
+inputs:
+  limit:
+    description: Number of non-merge commits to inspect (1–5000)
+    default: '300'
+outputs:
+  path:
+    description: Absolute path to the masked HTML replay
+    value: ${{ steps.export.outputs.path }}
+runs:
+  using: composite
+  steps:
+    - id: export
+      shell: python
+      env:
+        GITSPOOL_LIMIT: ${{ inputs.limit }}
+      run: |
+        import os
+        from pathlib import Path
+        import subprocess
+        import sys
+        import tempfile
+
+        env = os.environ
+        exporter = Path(env["GITHUB_ACTION_PATH"]) / "gitspool.py"
+        folder = tempfile.mkdtemp(prefix="gitspool-", dir=env["RUNNER_TEMP"])
+        output = Path(folder) / "replay.html"
+        subprocess.run([sys.executable, str(exporter), env["GITHUB_WORKSPACE"],
+                        "--limit", env["GITSPOOL_LIMIT"], "--mask", "-o", str(output)], check=True)
+        with open(env["GITHUB_OUTPUT"], "a", encoding="utf-8") as stream:
+            print(f"path={output}", file=stream)

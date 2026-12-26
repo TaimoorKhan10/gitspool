@@ -27,6 +27,36 @@ python gitspool/gitspool.py /path/to/repo --limit 500 --mask -o masked.html
 
 Normal exports include the directory name, paths, dates and commit IDs. Source text, messages, author names and email fields are omitted. Masking replaces paths and the project name, removes dates and substitutes sequence numbers for IDs. Counts and co-change patterns remain visible. Review the output before sharing.
 
+### Run in GitHub Actions
+
+Run this workflow manually to download a masked replay from the run summary. The action requires Git and Python 3.10+ on the runner. It writes a temporary file and returns its path. Only the last step uploads anything. For reproducible builds, replace `@main` with a reviewed commit SHA.
+
+```yaml
+name: History replay
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: TaimoorKhan10/gitspool@main
+        id: spool
+        with:
+          limit: '500'
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: history-replay
+          path: ${{ steps.spool.outputs.path }}
+          retention-days: 1
+```
+
+A shallow clone lacks the parents needed to compare its oldest commits. GitSpool skips those boundaries to avoid counting every file as changed. A depth-one checkout has no comparable history and stops without creating a file. Use `fetch-depth: 0` as above or run `git fetch --unshallow` in a local shallow clone.
+
 ## How to read it
 
 - Paths sit at fixed positions around the circle. Colors group top-level directories. The outer bars count touches, and white dots mark paths edited in the current frame.

@@ -27,6 +27,35 @@ class Tests(unittest.TestCase):
                           "b.txt", "test@example.invalid", rows[0]["id"], rows[0]["day"]):
                 self.assertNotIn(value, page)
 
+    def test_shallow_history(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder).resolve()
+            origin = root / "origin"
+            subprocess.run(["git", "init", "-q", str(origin)], check=True)
+
+            def git(*args):
+                subprocess.run(["git", "-C", str(origin), *args], check=True)
+
+            git("config", "user.name", "Fixture")
+            git("config", "user.email", "test@example.invalid")
+            (origin / "stable.txt").write_text("unchanged")
+            for i in range(3):
+                (origin / "edited.txt").write_text(str(i))
+                git("add", ".")
+                git("commit", "-qm", str(i))
+
+            full = app.history(origin)
+            self.assertEqual(len(full), 3)
+            clone = root / "shallow"
+            subprocess.run(["git", "clone", "-q", "--depth=1", origin.as_uri(), str(clone)],
+                           check=True)
+            with self.assertRaisesRegex(ValueError, "fetch-depth: 0"):
+                app.history(clone)
+            subprocess.run(["git", "-C", str(clone), "fetch", "-q", "--deepen=1"], check=True)
+            self.assertEqual(app.history(clone), full[-1:])
+            subprocess.run(["git", "-C", str(clone), "fetch", "-q", "--unshallow"], check=True)
+            self.assertEqual(app.history(clone), full)
+
     def test_safe_embedding(self):
         data = app.model([dict(id="x", day="", files=["</script><script>bad()"])], "</script>")
         self.assertEqual(app.render(data).count("</script>"), 1)
